@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sempoa Digital - Belajar Berhitung</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#FF7D00',
+                        bead: '#E63946',
+                        beadUpper: '#F4A261',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .rod {
+                @apply w-1.5 bg-slate-700 dark:bg-slate-400 mx-1 rounded-full relative;
+            }
+            .bead {
+                @apply w-10 h-10 rounded-full shadow-md transition-all duration-200 cursor-pointer;
+            }
+            .bead-lower {
+                @apply bg-bead border-2 border-bead/80;
+            }
+            .bead-upper {
+                @apply bg-beadUpper border-2 border-beadUpper/80;
+            }
+            .bead-active {
+                @apply scale-110 shadow-lg shadow-current/50;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-300 flex flex-col items-center py-4 px-2">
+
+    <!-- Header & Controls -->
+    <div class="w-full max-w-5xl flex flex-col md:flex-row justify-between items-center mb-4 gap-3">
+        <h1 class="text-2xl md:text-3xl font-bold text-primary dark:text-primary/90">Sempoa Digital</h1>
+        <div class="flex items-center gap-4">
+            <span id="theme-label" class="text-sm font-medium">Terang</span>
+            <button id="theme-toggle" class="relative inline-flex items-center h-6 rounded-full w-11 bg-slate-300 dark:bg-slate-700 transition-colors focus:outline-none">
+                <span class="absolute left-0.5 bg-white w-5 h-5 rounded-full transition-transform transform dark:translate-x-5 shadow-sm flex items-center justify-center">
+                    <i class="fa fa-sun-o text-amber-500 dark:hidden text-xs"></i>
+                    <i class="fa fa-moon-o text-slate-700 hidden dark:inline text-xs"></i>
+                </span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Display Nilai -->
+    <div class="w-full max-w-5xl bg-white dark:bg-slate-800 rounded-xl shadow-lg p-4 mb-6 text-center transition-all duration-300">
+        <p class="text-sm text-slate-500 dark:text-slate-400 mb-1">Nilai Saat Ini</p>
+        <div id="value-display" class="text-3xl md:text-5xl font-bold tracking-wider text-slate-800 dark:text-white">0</div>
+    </div>
+
+    <!-- Abacus Area -->
+    <div class="w-full max-w-5xl bg-white dark:bg-slate-800 rounded-xl shadow-xl p-4 md:p-6 overflow-hidden transition-all duration-300">
+        <div class="relative flex flex-col items-center w-full">
+            
+            <!-- Middle Bar (Pemisah) -->
+            <div class="w-full h-3 bg-slate-700 dark:bg-slate-500 rounded-full mb-2 md:mb-3 shadow-md z-10"></div>
+
+            <div id="abacus-container" class="flex justify-center items-start w-full h-[300px] md:h-[350px]">
+                <!-- Batang akan diisi oleh JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Reset Button -->
+    <button id="reset-btn" class="mt-6 px-6 py-3 bg-secondary text-white font-semibold rounded-lg shadow-md hover:bg-secondary/90 active:scale-95 transition-all">
+        Atur Ulang Sempoa
+    </button>
+
+    <script>
+        const rodsConfig = [
+            { name: 'Ratusan Juta', value: 100000000 },
+            { name: 'Puluhan Juta', value: 10000000 },
+            { name: 'Jutaan', value: 1000000 },
+            { name: 'Ratusan Ribu', value: 100000 },
+            { name: 'Puluhan Ribu', value: 10000 },
+            { name: 'Ribuan', value: 1000 },
+            { name: 'Ratusan', value: 100 },
+            { name: 'Puluhan', value: 10 },
+            { name: 'Satuan', value: 1 }
+        ];
+
+        const abacusContainer = document.getElementById('abacus-container');
+        const valueDisplay = document.getElementById('value-display');
+        const resetBtn = document.getElementById('reset-btn');
+        const themeToggle = document.getElementById('theme-toggle');
+        const themeLabel = document.getElementById('theme-label');
+
+        // State
+        let totalValue = 0;
+        const beadStates = {}; // {rodIndex: {upper: boolean, lower: count}}
+
+        // Initialize Abacus
+        function initAbacus() {
+            abacusContainer.innerHTML = '';
+            rodsConfig.forEach((rod, index) => {
+                beadStates[index] = { upper: false, lower: 0 };
+
+                const rodEl = document.createElement('div');
+                rodEl.className = 'rod h-full flex flex-col items-center justify-between py-2';
+                rodEl.dataset.index = index;
+                rodEl.dataset.value = rod.value;
+
+                // Upper Section (Nilai 5)
+                const upperSection = document.createElement('div');
+                upperSection.className = 'flex flex-col items-center h-[40%] justify-start gap-2';
+                
+                const upperBead = document.createElement('div');
+                upperBead.className = 'bead bead-upper';
+                upperBead.dataset.type = 'upper';
+                upperBead.dataset.active = 'false';
+                upperBead.addEventListener('click', () => toggleUpperBead(index, upperBead, rod.value));
+                upperSection.appendChild(upperBead);
+
+                // Lower Section (Nilai 1)
+                const lowerSection = document.createElement('div');
+                lowerSection.className = 'flex flex-col items-center h-[50%] justify-end gap-2';
+                
+                for (let i = 0; i < 4; i++) { // 4 biji di bawah
+                    const lowerBead = document.createElement('div');
+                    lowerBead.className = 'bead bead-lower';
+                    lowerBead.dataset.type = 'lower';
+                    lowerBead.dataset.index = i;
+                    lowerBead.dataset.active = 'false';
+                    lowerBead.addEventListener('click', () => toggleLowerBead(index, i, lowerBead, rod.value));
+                    lowerSection.appendChild(lowerBead);
+                }
+
+                rodEl.appendChild(upperSection);
+                rodEl.appendChild(lowerSection);
+                abacusContainer.appendChild(rodEl);
+            });
+            updateDisplay();
+        }
+
+        function toggleUpperBead(rodIndex, beadEl, value) {
+            const state = beadStates[rodIndex];
+            state.upper = !state.upper;
+            
+            if (state.upper) {
+                beadEl.classList.add('bead-active');
+                beadEl.dataset.active = 'true';
+                beadEl.style.transform = 'translateY(60px)';
+                totalValue += value * 5;
+            } else {
+                beadEl.classList.remove('bead-active');
+                beadEl.dataset.active = 'false';
+                beadEl.style.transform = '';
+                totalValue -= value * 5;
+            }
+            updateDisplay();
+        }
+
+        function toggleLowerBead(rodIndex, beadPos, beadEl, value) {
+            const state = beadStates[rodIndex];
+            const isActive = beadEl.dataset.active === 'true';
+
+            if (isActive) {
+                beadEl.classList.remove('bead-active');
+                beadEl.dataset.active = 'false';
+                beadEl.style.transform = '';
+                state.lower--;
+                totalValue -= value;
+            } else {
+                beadEl.classList.add('bead-active');
+                beadEl.dataset.active = 'true';
+                beadEl.style.transform = 'translateY(-20px)';
+                state.lower++;
+                totalValue += value;
+            }
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            // Format number with thousands separator
+            valueDisplay.textContent = new Intl.NumberFormat('id-ID').format(totalValue);
+        }
+
+        resetBtn.addEventListener('click', () => {
+            totalValue = 0;
+            document.querySelectorAll('.bead').forEach(bead => {
+                bead.classList.remove('bead-active');
+                bead.dataset.active = 'false';
+                bead.style.transform = '';
+            });
+            Object.keys(beadStates).forEach(key => {
+                beadStates[key] = { upper: false, lower: 0 };
+            });
+            updateDisplay();
+        });
+
+        // Theme Toggle
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            themeLabel.textContent = isDark ? 'Gelap' : 'Terang';
+        });
+
+        // Initialize
+        initAbacus();
+        
+        // Set initial theme based on preference or light
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+            themeLabel.textContent = 'Gelap';
+        }
+    </script>
+</body>
+          </html>
+            
